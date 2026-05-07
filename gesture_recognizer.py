@@ -128,7 +128,7 @@ class GestureRecognizer:
         cap.release()
         mp_hands.close()
 
-        def _classify_from_landmarks(self, landmarks, handedness):
+    def _classify_from_landmarks(self, landmarks, handedness):
             """classify gestures according to key points"""
             fingers = self._count_extended_fingers(landmarks, handedness)
             extended = sum(fingers.values())
@@ -147,7 +147,7 @@ class GestureRecognizer:
 
             return "unknown"
 
-        def _count_extended_fingers(self, landmarks, handedness):
+    def _count_extended_fingers(self, landmarks, handedness):
             """check whether each finger is extended"""
             lm = landmarks.landmark
 
@@ -166,7 +166,7 @@ class GestureRecognizer:
                 "ring": ring, "pinky": pinky,
             }
 
-        def _is_gesture_stable(self, gesture_name):
+    def _is_gesture_stable(self, gesture_name):
             """check whether the gesture remains stable for a suffcient number of frames"""
             if gesture_name == "unknown":
                 return False
@@ -174,8 +174,8 @@ class GestureRecognizer:
                 return False
             return all(g == gesture_name for g in self._gesture_history)
 
-        def _check_cooldown(self, gesture_name):
-        """check the cooling time，prevent the same gesture from being triggered consecutively"""
+    def _check_cooldown(self, gesture_name):
+            """check the cooling time，prevent the same gesture from being triggered consecutively"""
             now = time.time()
             if (gesture_name == self._last_command_name
                     and now - self._last_command_time < GESTURE_COOLDOWN_SECONDS):

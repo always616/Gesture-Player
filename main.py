@@ -1,91 +1,48 @@
-import cv2
-import mediapipe as mp
-import time
+"""
+Gesture_Music_Player - Main Entry Point
 
-mp_hands = mp.solutions.hands
-mp_draw = mp.solutions.drawing_utils
+Usage:
+    python main.py              # Launch GUI mode (default)
+    python main.py --batch DIR  # Batch process gesture images in specified directory
+    python main.py --interactive # Interactive command-line mode
+"""
 
-#debouncing parameters
-COOLDOWN_SEC = 0.8
+import sys
+import argparse
 
-#determine whether the fingers are fully extended
-def fingers_up(hand_landmarks):
-	lm = hand_landmarks.landmark
-	tip_ids = [4, 8, 12, 16, 20]
-	pip_ids = [3, 6, 10, 14, 18]
-
-	fingers = []
-
-	fingers.append(lm[tip_ids[0]].x > lm[pip_ids[0]].x)
-
-	for i in range(1,5):
-		fingers.append(lm[tip_ids[i]].y < lm[pip_ids[i]].y)
-
-	return fingers
-
-#transform the straightened state into a gesture category
-def classify_gesture(fingers):
-	four = fingers[1:]
-	if all(v is False for v in four):
-		return "FIST"
-	if all(v is True for v in four):
-		return "OPEN"
-	return "UNKNOWN"
 
 def main():
-	cap = cv2.VideoCapture(0)
-	if not cap.isOpened():
-		raise RuntimeError("无法打开摄像头。先检查权限或摄像头是否被占用。")
+    parser = argparse.ArgumentParser(
+        description="Gesture-controlled Music Player - MediaPipe-based gesture recognition local music playback system")
+    parser.add_argument(
+        "--batch", type=str, metavar="DIR",
+        help="Batch mode: recognize all gesture images in the specified directory, write results to result_log.txt")
+    parser.add_argument(
+        "--interactive", action="store_true",
+        help="Interactive mode: input image paths for gesture recognition")
+    args = parser.parse_args()
 
-	last_cmd = None
-	last_time = 0.0
+    if args.batch:
+        from batch_processor import BatchProcessor
+        bp = BatchProcessor(image_dir=args.batch)
+        bp.process_all()
+        bp.close()
 
-	with mp_hands.Hands(
-	static_image_mode=False,
-	max_num_hands=1,
-	min_detection_confidence=0.6,
-	min_tracking_confidence=0.6,
-	)as hands:
-		while True:
-			ok,frame = cap.read()
-			if not ok:
-				break
+    elif args.interactive:
+        from interactive_mode import InteractiveMode
+        im = InteractiveMode()
+        im.run()
 
-			frame = cv2.flip(frame,1)
-			rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-			result = hands.process(rgb)
+    else:
+        from PyQt5.QtWidgets import QApplication
+        from main_window import MainWindow
 
-			gesture = "NO_HAND"
+        app = QApplication(sys.argv)
+        app.setStyle("Fusion")
+        window = MainWindow()
+        window.show()
+        sys.exit(app.exec_())
 
-			if result.multi_hand_landmarks:
-				hand = result.multi_hand_landmarks[0]
-				mp_draw.draw_landmarks(frame,hand,mp_hands.HAND_CONNECTIONS)
 
-				fingers = fingers_up(hand)
-				gesture = classify_gesture(fingers)
-
-				now = time.time()
-				if now - last_time >= COOLDOWN_SEC:
-					if gesture == "FIST" and last_cmd != "PLAY_PAUSE":
-						print("PLAY_PAUSE")
-						last_cmd = "PLAY_PAUSE"
-						last_time = now
-					elif gesture == "OPEN" and last_cmd !="NEXT":
-						print("NEXT")
-						last_cmd = "NEXT"
-						last_time = now
-					elif gesture == "UNKNOWN":
-						last_cmd = ""
-
-				cv2.putText(frame,f"Gesture: {gesture}", (10,40),
-						cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0),2)
-
-				cv2.imshow("Gesture Prototype", frame)
-				key = cv2.waitKey(1) & 0xFF
-				if key == 27 or key == ord('q'):
-					break
-
-	cap.release()
-	cv2.destroyAllWindows()
 if __name__ == "__main__":
-	main()
+    main()
