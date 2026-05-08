@@ -135,7 +135,7 @@ class MainWindow(QMainWindow):
         btn_layout.addWidget(self.camera_btn)
 
         # manual playback control button
-        for text, cmd in [("播放/暂停", "play_pause"), ("停止", "stop"),
+        for text, cmd in [("播放", "play_pause"), ("暂停", "pause"), ("停止", "stop"),
                           ("上一首", "previous_track"), ("下一首", "next_track"),
                           ("音量+", "volume_up"), ("音量-", "volume_down")]:
             btn = QPushButton(text)

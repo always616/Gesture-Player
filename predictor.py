@@ -104,10 +104,6 @@ class Predictor:
         if extended == 0:
             return "fist"
 
-        # Only thumb -> thumb_up
-        if fingers["thumb"] and extended == 1:
-            return "thumb_up"
-
         # Only index finger -> point_index
         if fingers["index"] and extended == 1:
             return "point_index"
@@ -117,7 +113,32 @@ class Predictor:
                 and not fingers["ring"] and not fingers["pinky"]):
             return "peace"
 
+        # OK gesture: thumb and index touch, other fingers extended
+        if self._is_ok_gesture(landmarks, fingers):
+            return "ok_gesture"
+
+        # Four gesture: four fingers extended, thumb curled
+        if self._is_four_gesture(fingers):
+            return "four"
+
         return "unknown"
+
+    def _is_ok_gesture(self, landmarks, fingers):
+        """check if it's OK gesture (thumb and index form a circle)"""
+        lm = landmarks.landmark
+        thumb_tip = lm[self.THUMB_TIP]
+        index_tip = lm[self.INDEX_TIP]
+
+        dist = ((thumb_tip.x - index_tip.x) ** 2 +
+                (thumb_tip.y - index_tip.y) ** 2) ** 0.5
+
+        return (fingers["middle"] and fingers["ring"] and fingers["pinky"]
+                and not fingers["thumb"] and dist < 0.05)
+
+    def _is_four_gesture(self, fingers):
+        """check if it's gesture 4 (four fingers extended, thumb curled)"""
+        return (fingers["index"] and fingers["middle"] and
+                fingers["ring"] and fingers["pinky"] and not fingers["thumb"])
 
     def _count_extended_fingers(self, landmarks, handedness):
         """Determine whether each finger is extended

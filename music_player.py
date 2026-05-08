@@ -101,6 +101,7 @@ class MusicPlayer:
     def execute_command(self, command):
         actions = {
             "play_pause": self.play_pause,
+            "pause": self._pause_only,
             "stop": self.stop,
             "volume_up": self.volume_up,
             "volume_down": self.volume_down,
@@ -110,6 +111,13 @@ class MusicPlayer:
         action = actions.get(command)
         if action:
             action()
+
+    def _pause_only(self):
+        """pause only, don't resume"""
+        if self.is_playing and not self.is_paused:
+            pygame.mixer.music.pause()
+            self.is_paused = True
+            self.is_playing = False
 
     def _play_current(self):
         """play the current indexed track"""

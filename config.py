@@ -34,28 +34,32 @@ DEFAULT_BINARIZE_THRESHOLD = 127
 
 #gesture --> command mapping
 GESTURE_COMMANDS = {
-        "open_palm": "play_pause",
-        "fist": "stop",
-        "thumb_up": "volume_up",
-        "point_index": "next_track",
-        "peace": "previous_track",
+    "open_palm": "play_pause",   # 张开手掌 → 播放
+    "fist": "pause",             # 握拳 → 暂停
+    "point_index": "volume_down", # 食指指向 → 音量减小
+    "peace": "volume_up",         # 比耶 → 音量增大
+    "ok_gesture": "next_track",   # OK手势 → 下一首
+    "four": "previous_track",     # 比4 → 上一首
 }
 
 #gesture Chinese label
 GESTURE_LABELS = {
-        "open_palm": "张开手掌",
-        "fist": "握拳",
-        "thumb_up": "竖大拇指",
-        "point_index": "食指指向",
-        "pence": "比耶",
-        "unknown": "未识别",
+    "open_palm": "张开手掌",
+    "fist": "握拳",
+    "point_index": "食指指向",
+    "peace": "比耶",
+    "ok_gesture": "OK手势",
+    "four": "比4",
+    "unknown": "未识别",
 }
 
 #command Chinese label
 COMMAND_LABELS = {
-        "play_pause": "播放/暂停",
-        "stop": "停止播放",
-        "volume_up": "音量增大",
-        "next_track": "下一首",
-        "previous_track": "上一首",
+    "play_pause": "播放",
+    "pause": "暂停",
+    "stop": "停止播放",
+    "volume_up": "音量增大",
+    "volume_down": "音量减小",
+    "next_track": "下一首",
+    "previous_track": "上一首",
 }
