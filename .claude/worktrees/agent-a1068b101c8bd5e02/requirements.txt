@@ -1,5 +1,0 @@
-numpy<2.0.0
-opencv-python==4.9.0.80
-mediapipe==0.10.21
-pygame
-PyQt5

@@ -9,6 +9,9 @@ venv/
 .vscode/
 .idea/
 
+# Claude Code local files
+.claude/
+
 # 项目数据
 music/
 test_images/

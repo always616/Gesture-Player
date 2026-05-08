@@ -26,11 +26,14 @@ class ImageProcessor:
             FileNotFoundError: File does not exist
             ValueError: File cannot be decoded as an image
         """
-        image = cv2.imread(image_path)
+        import os
+
+        if not os.path.exists(image_path):
+            raise FileNotFoundError(f"Image file not found: {image_path}")
+
+        image_data = np.fromfile(image_path, dtype=np.uint8)
+        image = cv2.imdecode(image_data, cv2.IMREAD_COLOR)
         if image is None:
-            import os
-            if not os.path.exists(image_path):
-                raise FileNotFoundError(f"Image file not found: {image_path}")
             raise ValueError(f"Cannot decode image file: {image_path}")
         return image
 

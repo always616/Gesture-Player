@@ -27,13 +27,15 @@ class BatchProcessor:
             list: Sorted list of image file paths
         """
         files = []
+        normalized_paths = set()
         for ext in IMAGE_EXTENSIONS:
             pattern = os.path.join(self.image_dir, f"*{ext}")
-            files.extend(glob.glob(pattern))
-            # Also match uppercase extensions
-            files.extend(glob.glob(pattern.upper()))
-        # Deduplicate and sort
-        return sorted(set(files))
+            for path in glob.glob(pattern):
+                normalized = os.path.normcase(os.path.normpath(path))
+                if normalized not in normalized_paths:
+                    normalized_paths.add(normalized)
+                    files.append(path)
+        return sorted(files)
 
     def process_all(self):
         """Process all images and output the log
