@@ -1,10 +1,9 @@
 import queue
-import numpy as np
 import cv2
 from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QListWidget, QProgressBar,
-    QGroupBox, QFileDialog, QMessageBox,
+    QGroupBox, QFileDialog,
 )
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QImage, QPixmap, QFont
@@ -25,15 +24,12 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("手势控制音乐播放器")
         self.setMinimumSize(800, 700)
 
-        # Queues: GestureRecognizer -> MainWindow
         self.command_queue = queue.Queue(maxsize=5)
         self.frame_queue = queue.Queue(maxsize=2)
 
-        # Core components
         self.recognizer = GestureRecognizer(self.command_queue, self.frame_queue)
         self.player = MusicPlayer()
 
-        # Signal connections
         self.gesture_signal.connect(self._on_gesture_command)
         self.frame_signal.connect(self._update_frame)
 
@@ -49,7 +45,6 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(central)
         layout.setSpacing(8)
 
-        # Camera view area
         camera_group = QGroupBox("摄像头画面")
         camera_layout = QVBoxLayout(camera_group)
 
@@ -68,7 +63,6 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(camera_group)
 
-        # Playback status area
         status_group = QGroupBox("播放状态")
         status_layout = QVBoxLayout(status_group)
 
@@ -83,7 +77,18 @@ class MainWindow(QMainWindow):
         self.status_label.setAlignment(Qt.AlignCenter)
         status_layout.addWidget(self.status_label)
 
-        # Volume bar
+        progress_layout = QVBoxLayout()
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 1000)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setTextVisible(False)
+        progress_layout.addWidget(self.progress_bar)
+
+        self.time_label = QLabel("00:00 / 00:00")
+        self.time_label.setAlignment(Qt.AlignCenter)
+        progress_layout.addWidget(self.time_label)
+        status_layout.addLayout(progress_layout)
+
         vol_layout = QHBoxLayout()
         vol_layout.addWidget(QLabel("音量:"))
         self.volume_bar = QProgressBar()
@@ -96,10 +101,8 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(status_group)
 
-        # Playlist + gesture instructions
         bottom_layout = QHBoxLayout()
 
-        # Playlist
         playlist_group = QGroupBox("播放列表")
         pl_layout = QVBoxLayout(playlist_group)
         self.playlist_widget = QListWidget()
@@ -112,7 +115,6 @@ class MainWindow(QMainWindow):
 
         bottom_layout.addWidget(playlist_group)
 
-        # Gesture instructions panel
         gesture_group = QGroupBox("手势说明")
         gesture_layout = QVBoxLayout(gesture_group)
         for gesture_name, command in GESTURE_COMMANDS.items():
@@ -124,16 +126,13 @@ class MainWindow(QMainWindow):
 
         layout.addLayout(bottom_layout)
 
-        # Control buttons
         btn_layout = QHBoxLayout()
 
         self.camera_btn = QPushButton("启动摄像头")
         self.camera_btn.clicked.connect(self._toggle_camera)
-        self.camera_btn.setStyleSheet(
-            "padding: 8px 16px; font-size: 13px;")
+        self.camera_btn.setStyleSheet("padding: 8px 16px; font-size: 13px;")
         btn_layout.addWidget(self.camera_btn)
 
-        # Manual playback control buttons
         for text, cmd in [("播放", "play_pause"), ("暂停", "pause"), ("停止", "stop"),
                           ("上一首", "previous_track"), ("下一首", "next_track"),
                           ("音量+", "volume_up"), ("音量-", "volume_down")]:
@@ -150,6 +149,10 @@ class MainWindow(QMainWindow):
         self.poll_timer.timeout.connect(self._poll_queues)
         self.poll_timer.start(30)
 
+        self.status_timer = QTimer()
+        self.status_timer.timeout.connect(self._refresh_playback_status)
+        self.status_timer.start(200)
+
     def _poll_queues(self):
         """Retrieve data from queues and emit signals to update GUI."""
         try:
@@ -163,6 +166,11 @@ class MainWindow(QMainWindow):
             self.frame_signal.emit(frame)
         except queue.Empty:
             pass
+
+    def _refresh_playback_status(self):
+        """Keep progress display current and auto-advance when a track ends."""
+        self.player.check_auto_advance()
+        self._update_status_display()
 
     def _on_gesture_command(self, command):
         """Execute music control command from gesture."""
@@ -191,9 +199,13 @@ class MainWindow(QMainWindow):
     def _update_status_display(self):
         """Update playback status labels."""
         status = self.player.get_status()
-        self.track_label.setText(
-            f"当前曲目: {status['track_name']} "
-            f"({status['track_index'] + 1}/{status['total_tracks']})")
+        total_tracks = status["total_tracks"]
+        if total_tracks:
+            self.track_label.setText(
+                f"当前曲目: {status['track_name']} ({status['track_index'] + 1}/{total_tracks})"
+            )
+        else:
+            self.track_label.setText("当前曲目: 无")
 
         if status["is_playing"]:
             state = "播放中"
@@ -203,14 +215,14 @@ class MainWindow(QMainWindow):
             state = "停止"
         self.status_label.setText(f"状态: {state}")
         self.volume_bar.setValue(int(status["volume"] * 100))
+        self.progress_bar.setValue(int(status["progress_ratio"] * 1000))
+        self.time_label.setText(
+            f"{self._format_time(status['elapsed_seconds'])} / {self._format_time(status['total_seconds'])}"
+        )
 
-        # Highlight current track in playlist
         for i in range(self.playlist_widget.count()):
             item = self.playlist_widget.item(i)
-            if i == status["track_index"]:
-                item.setSelected(True)
-            else:
-                item.setSelected(False)
+            item.setSelected(i == status["track_index"] and total_tracks > 0)
 
     def _update_playlist_display(self):
         """Refresh the playlist widget."""
@@ -241,9 +253,7 @@ class MainWindow(QMainWindow):
     def _on_playlist_double_click(self, item):
         """Double-click playlist item to switch track."""
         index = self.playlist_widget.row(item)
-        self.player.current_index = index
-        self.player.stop()
-        self.player.play_pause()
+        self.player.play_track(index)
         self._update_status_display()
 
     def _add_music_folder(self):
@@ -251,10 +261,16 @@ class MainWindow(QMainWindow):
         folder = QFileDialog.getExistingDirectory(self, "选择音乐文件夹", MUSIC_DIR)
         if folder:
             self.player.music_dir = folder
+            self.player.stop()
             self.player.load_playlist()
-            self.player.current_index = 0
             self._update_playlist_display()
             self._update_status_display()
+
+    def _format_time(self, seconds):
+        total_seconds = max(0, int(seconds))
+        minutes = total_seconds // 60
+        remaining_seconds = total_seconds % 60
+        return f"{minutes:02d}:{remaining_seconds:02d}"
 
     def closeEvent(self, event):
         self.recognizer.stop()
