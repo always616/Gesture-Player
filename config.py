@@ -66,7 +66,7 @@ GESTURE_LABELS = {
 
 # Command labels for GUI (Chinese)
 COMMAND_LABELS = {
-    "play_pause": "播放",
+    "play_pause": "播放 / 暂停",
     "pause": "暂停",
     "stop": "停止播放",
     "volume_up": "音量增大",
