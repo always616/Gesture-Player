@@ -5,7 +5,7 @@ from config import CONFIDENCE_THRESHOLD, GESTURE_LABELS
 
 
 class Predictor:
-    """Gesture predictor based on MediaPipe Hands pretrained model"""
+    """Gesture predictor based on MediaPipe Hands pretrained model."""
 
     # MediaPipe hand landmark indices
     THUMB_TIP = 4
@@ -22,10 +22,10 @@ class Predictor:
     WRIST = 0
 
     def __init__(self, confidence_threshold=CONFIDENCE_THRESHOLD):
-        """Initialize MediaPipe Hands (static image mode)
+        """Initialize MediaPipe Hands (static image mode).
 
         Args:
-            confidence_threshold: Minimum hand detection confidence
+            confidence_threshold: Minimum hand detection confidence.
         """
         self.hands = mp.solutions.hands.Hands(
             static_image_mode=True,
@@ -35,15 +35,15 @@ class Predictor:
         self.processor = ImageProcessor()
 
     def predict(self, image_path):
-        """Perform gesture prediction on a static image
+        """Perform gesture prediction on a static image.
 
         Args:
-            image_path: Path to the image file
+            image_path: Path to the image file.
 
         Returns:
             tuple: (gesture_name, confidence)
-                gesture_name: Gesture name string
-                confidence: Confidence value 0.0-1.0
+                gesture_name: Gesture name string.
+                confidence: Confidence value 0.0-1.0.
         """
         image = self.processor.read_image(image_path)
         image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
@@ -62,11 +62,11 @@ class Predictor:
         return (gesture_name, round(confidence, 4))
 
     def predict_from_frame(self, frame_rgb, results):
-        """Predict gesture from existing MediaPipe results (for real-time recognition)
+        """Predict gesture from existing MediaPipe results (for real-time recognition).
 
         Args:
-            frame_rgb: Frame in RGB format
-            results: MediaPipe Hands processing results
+            frame_rgb: Frame in RGB format.
+            results: MediaPipe Hands processing results.
 
         Returns:
             tuple: (gesture_name, confidence)
@@ -84,14 +84,14 @@ class Predictor:
         return (gesture_name, round(confidence, 4))
 
     def _classify_landmarks(self, landmarks, handedness):
-        """Classify gesture based on hand landmarks
+        """Classify gesture based on hand landmarks.
 
         Args:
-            landmarks: MediaPipe 21 hand landmarks
-            handedness: "Left" or "Right"
+            landmarks: MediaPipe 21 hand landmarks.
+            handedness: "Left" or "Right".
 
         Returns:
-            str: Gesture name
+            str: Gesture name.
         """
         fingers = self._count_extended_fingers(landmarks, handedness)
         extended = sum(fingers.values())
@@ -124,7 +124,7 @@ class Predictor:
         return "unknown"
 
     def _is_ok_gesture(self, landmarks, fingers):
-        """check if it's OK gesture (thumb and index form a circle)"""
+        """Check if it's OK gesture (thumb and index form a circle)."""
         lm = landmarks.landmark
         thumb_tip = lm[self.THUMB_TIP]
         index_tip = lm[self.INDEX_TIP]
@@ -136,19 +136,19 @@ class Predictor:
                 and not fingers["thumb"] and dist < 0.05)
 
     def _is_four_gesture(self, fingers):
-        """check if it's gesture 4 (four fingers extended, thumb curled)"""
+        """Check if it's gesture 4 (four fingers extended, thumb curled)."""
         return (fingers["index"] and fingers["middle"] and
                 fingers["ring"] and fingers["pinky"] and not fingers["thumb"])
 
     def _count_extended_fingers(self, landmarks, handedness):
-        """Determine whether each finger is extended
+        """Determine whether each finger is extended.
 
-        Thumb: compare tip vs IP joint x-coordinate (considering left/right hand mirroring)
-        Other four fingers: compare tip vs PIP joint y-coordinate (tip above = extended)
+        Thumb: compare tip vs IP joint x-coordinate (considering left/right hand mirroring).
+        Other four fingers: compare tip vs PIP joint y-coordinate (tip above = extended).
 
         Args:
-            landmarks: MediaPipe hand landmarks
-            handedness: "Left" or "Right"
+            landmarks: MediaPipe hand landmarks.
+            handedness: "Left" or "Right".
 
         Returns:
             dict: {"thumb": bool, "index": bool, "middle": bool,
@@ -177,5 +177,5 @@ class Predictor:
         }
 
     def close(self):
-        """Release MediaPipe resources"""
+        """Release MediaPipe resources."""
         self.hands.close()

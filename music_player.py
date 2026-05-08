@@ -2,11 +2,12 @@ import os
 import pygame
 from config import MUSIC_DIR, AUDIO_EXTENSIONS, DEFAULT_VOLUME, VOLUME_STEP
 
+
 class MusicPlayer:
-    """local music player"""
+    """Local music player based on pygame."""
 
     def __init__(self, music_dir=MUSIC_DIR):
-        """initialize the player"""
+        """Initialize the player."""
         pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
         self.music_dir = music_dir
         self.playlist = []
@@ -19,7 +20,7 @@ class MusicPlayer:
         self.load_playlist()
 
     def load_playlist(self):
-        """scan the music catalogue:load all audio files in supported formats"""
+        """Scan music directory and load all supported audio files."""
         self.playlist = []
         if not os.path.exists(self.music_dir):
             return self.playlist
@@ -31,7 +32,7 @@ class MusicPlayer:
         return self.playlist
 
     def play_pause(self):
-        """switch between play/pause mode"""
+        """Toggle between play and pause."""
         if not self.playlist:
             return
 
@@ -47,47 +48,47 @@ class MusicPlayer:
             self._play_current()
 
     def stop(self):
-        """stop playing"""
+        """Stop playback."""
         pygame.mixer.music.stop()
         self.is_playing = False
         self.is_paused = False
 
     def next_track(self):
-        """next song(loop)"""
+        """Skip to next track (loop)."""
         if not self.playlist:
             return
         self.current_index = (self.current_index + 1) % len(self.playlist)
         self._play_current()
 
     def previous_track(self):
-        """previous song(loop)"""
+        """Skip to previous track (loop)."""
         if not self.playlist:
             return
         self.current_index = (self.current_index - 1) % len(self.playlist)
         self._play_current()
 
     def volume_up(self):
-        """turn up the volume"""
+        """Increase volume."""
         self.volume = min(1.0, self.volume + VOLUME_STEP)
         pygame.mixer.music.set_volume(self.volume)
 
     def volume_down(self):
-        """turn down the volume"""
+        """Decrease volume."""
         self.volume = max(0.0, self.volume - VOLUME_STEP)
         pygame.mixer.music.set_volume(self.volume)
 
     def get_current_track_name(self):
-        """get the name of the current track"""
+        """Get the name of the currently loaded track."""
         if not self.playlist:
-            return "无曲目"
+            return "No track"
         path = self.playlist[self.current_index]
         return os.path.splitext(os.path.basename(path))[0]
 
     def get_status(self):
-        """obtain the player status
+        """Get player status.
 
         Returns:
-            dict: including information such as track_name,playback status,and volume levels
+            dict: Track name, playback state, volume, etc.
         """
         return {
             "track_name": self.get_current_track_name(),
@@ -99,6 +100,7 @@ class MusicPlayer:
         }
 
     def execute_command(self, command):
+        """Dispatch a command string to the corresponding method."""
         actions = {
             "play_pause": self.play_pause,
             "pause": self._pause_only,
@@ -113,14 +115,14 @@ class MusicPlayer:
             action()
 
     def _pause_only(self):
-        """pause only, don't resume"""
+        """Pause playback without toggling resume."""
         if self.is_playing and not self.is_paused:
             pygame.mixer.music.pause()
             self.is_paused = True
             self.is_playing = False
 
     def _play_current(self):
-        """play the current indexed track"""
+        """Play the track at current_index."""
         if not self.playlist:
             return
         try:
@@ -129,9 +131,9 @@ class MusicPlayer:
             self.is_playing = True
             self.is_paused = False
         except pygame.error as e:
-            print(f"播放失败: {e}")
+            print(f"Playback failed: {e}")
 
     def cleanup(self):
+        """Release pygame mixer resources."""
         pygame.mixer.music.stop()
         pygame.mixer.quit()
-

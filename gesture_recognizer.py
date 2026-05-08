@@ -6,13 +6,13 @@ import mediapipe as mp
 from config import (
     CAMERA_INDEX, CAMERA_WIDTH, CAMERA_HEIGHT,
     CONFIDENCE_THRESHOLD, GESTURE_HOLD_FRAMES,
-    GESTURE_COOLDOWN_SECONDS, GESTURE_COMMANDS, GESTURE_LABELS,
+    GESTURE_COOLDOWN_SECONDS, GESTURE_COMMANDS, GESTURE_CAMERA_LABELS,
 )
 
 class GestureRecognizer:
-    """real-time gesture recognizer,running in the background thread"""
+    """Real-time gesture recognizer running in a background thread."""
 
-    # MediaPipe index of hand key points
+    # MediaPipe hand landmark indices
     THUMB_TIP, THUMB_IP = 4, 3
     INDEX_TIP, INDEX_PIP = 8, 6
     MIDDLE_TIP, MIDDLE_PIP = 12, 10
@@ -22,8 +22,8 @@ class GestureRecognizer:
     def __init__(self, command_queue, frame_queue):
         """
         Args:
-            command_queue: output queue for gesture commands
-            frame_queue: output the queue of annotated video frames
+            command_queue: Output queue for gesture commands.
+            frame_queue: Output queue for annotated video frames.
         """
         self.command_queue = command_queue
         self.frame_queue = frame_queue
@@ -34,7 +34,7 @@ class GestureRecognizer:
         self._last_command_name = ""
 
     def start(self):
-        """start the recognition thread"""
+        """Start the recognition thread."""
         if self.running:
             return
         self.running = True
@@ -42,22 +42,20 @@ class GestureRecognizer:
         self._thread.start()
 
     def stop(self):
-        """stop the recognition thread"""
+        """Stop the recognition thread."""
         self.running = False
         if self._thread:
             self._thread.join(timeout=2.0)
             self._thread = None
 
     def _run(self):
-        """major cycle：
-        capture frame -> check the hands -> classficate gesture -> stabilityassessment -> send command
-        """
+        """Main loop: capture frame -> detect hands -> classify gesture -> check stability -> send command."""
         cap = cv2.VideoCapture(CAMERA_INDEX)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAMERA_WIDTH)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAMERA_HEIGHT)
 
         if not cap.isOpened():
-            print("错误: 无法打开摄像头")
+            print("Error: Cannot open camera")
             self.running = False
             return
 
@@ -75,7 +73,7 @@ class GestureRecognizer:
             if not ret:
                 continue
 
-            # harizontal flip(mirror image)
+            # Horizontal flip (mirror image)
             frame = cv2.flip(frame, 1)
             frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             results = hands.process(frame_rgb)
@@ -86,19 +84,19 @@ class GestureRecognizer:
                 hand_landmarks = results.multi_hand_landmarks[0]
                 handedness = results.multi_handedness[0].classification[0].label
 
-                # draw the key points of the hand
+                # Draw hand landmark points and connections
                 mp_draw.draw_landmarks(
                     frame, hand_landmarks, mp.solutions.hands.HAND_CONNECTIONS)
 
                 gesture_name = self._classify_from_landmarks(
                     hand_landmarks, handedness)
 
-            # display the current gesture on the screen
-            label = GESTURE_LABELS.get(gesture_name, gesture_name)
+            # Display current gesture label at top-left
+            label = GESTURE_CAMERA_LABELS.get(gesture_name, "Unknown")
             cv2.putText(frame, label, (10, 40),
                         cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 0), 2)
 
-            # gesture stability detection
+            # Gesture stability detection: require consistent gesture for N frames
             self._gesture_history.append(gesture_name)
             if len(self._gesture_history) > GESTURE_HOLD_FRAMES:
                 self._gesture_history.pop(0)
@@ -111,11 +109,11 @@ class GestureRecognizer:
                     except queue.Full:
                         pass
 
-            # send the annotated frames to the GUI
+            # Send annotated frame to GUI
             try:
                 self.frame_queue.put_nowait(frame)
             except queue.Full:
-                # discard the old frame and insert the new one
+                # Discard old frame and insert new one
                 try:
                     self.frame_queue.get_nowait()
                 except queue.Empty:
@@ -129,7 +127,7 @@ class GestureRecognizer:
         mp_hands.close()
 
     def _classify_from_landmarks(self, landmarks, handedness):
-            """classify gestures according to key points"""
+            """Classify gesture based on hand landmarks."""
             fingers = self._count_extended_fingers(landmarks, handedness)
             extended = sum(fingers.values())
 
@@ -150,7 +148,7 @@ class GestureRecognizer:
             return "unknown"
 
     def _is_ok_gesture(self, landmarks, fingers):
-        """check if it's OK gesture (thumb and index form a circle)"""
+        """Check if it's OK gesture (thumb and index form a circle)."""
         lm = landmarks.landmark
         thumb_tip = lm[self.THUMB_TIP]
         index_tip = lm[self.INDEX_TIP]
@@ -163,12 +161,12 @@ class GestureRecognizer:
                 and not fingers["thumb"] and dist < 0.05)
 
     def _is_four_gesture(self, fingers):
-        """check if it's gesture 4 (four fingers extended, thumb curled)"""
+        """Check if it's gesture 4 (four fingers extended, thumb curled)."""
         return (fingers["index"] and fingers["middle"] and
                 fingers["ring"] and fingers["pinky"] and not fingers["thumb"])
 
     def _count_extended_fingers(self, landmarks, handedness):
-            """check whether each finger is extended"""
+            """Check whether each finger is extended."""
             lm = landmarks.landmark
 
             if handedness == "Right":
@@ -187,7 +185,7 @@ class GestureRecognizer:
             }
 
     def _is_gesture_stable(self, gesture_name):
-            """check whether the gesture remains stable for a suffcient number of frames"""
+            """Check if gesture remains stable for sufficient consecutive frames."""
             if gesture_name == "unknown":
                 return False
             if len(self._gesture_history) < GESTURE_HOLD_FRAMES:
@@ -195,7 +193,7 @@ class GestureRecognizer:
             return all(g == gesture_name for g in self._gesture_history)
 
     def _check_cooldown(self, gesture_name):
-            """check the cooling time，prevent the same gesture from being triggered consecutively"""
+            """Check cooldown to prevent same gesture from triggering consecutively."""
             now = time.time()
             if (gesture_name == self._last_command_name
                     and now - self._last_command_time < GESTURE_COOLDOWN_SECONDS):
